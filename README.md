@@ -1,7 +1,7 @@
 # Smart City Operations Desk (CMPE344 — DBMS II)
 
-Express + Vanilla HTML/CSS/JS web interface connected to the team Supabase PostgreSQL database.
-
+ Node + Express + HTML/CSS/JS  for the web interface connected to the Supabase PostgreSQL database.
+ 
 ## Quick Start
 
 ```powershell
@@ -34,5 +34,4 @@ npm run dev                   # open http://localhost:3000
 
 ## Cloud Deployment ($0/month)
 
-- **Render:** Connect this GitHub repo using `render.yaml`, then set `DATABASE_URL` (your Supabase connection string).
-- **Vercel:** Import this GitHub repo (`vercel.json` routes `/api/*` to `api/index.js` and serves `public/`), then set `DATABASE_URL` and `SESSION_SECRET`.
+- **Render:** Connect this GitHub repo using `render.yaml`, then set `DATABASE_URL` (your Supabase connection string). 
