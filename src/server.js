@@ -18,12 +18,17 @@ app.use(express.json());
 app.use(attachUser);
 app.use(express.static(publicDir));
 
+app.get('/api/ping', (_req, res) => {
+  res.json({ status: 'ok' });
+});
+
 app.get('/api/health', async (_req, res) => {
   try {
     const health = await getDatabaseHealth();
     res.json(health);
   } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message });
+    console.error('[/api/health] DB check failed:', err.code || '', err.message);
+    res.status(500).json({ status: 'error', code: err.code || null, message: err.message });
   }
 });
 
@@ -44,5 +49,8 @@ const port = Number(process.env.PORT || 3000);
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
   app.listen(port, '0.0.0.0', () => {
     console.log(`Smart City Interface running on port ${port}`);
+    getDatabaseHealth()
+      .then((h) => console.log(`DB ready: ${h.database} (${h.tables.length} tables)`))
+      .catch((err) => console.error('Startup DB check failed:', err.code || '', err.message));
   });
 }
