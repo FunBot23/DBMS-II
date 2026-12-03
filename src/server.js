@@ -12,6 +12,7 @@ const __dirname = path.dirname(__filename);
 const publicDir = path.resolve(__dirname, '../public');
 
 export const app = express();
+app.set('trust proxy', 1);
 
 app.use(express.json());
 app.use(attachUser);
@@ -41,7 +42,7 @@ app.use((err, _req, res, _next) => {
 
 const port = Number(process.env.PORT || 3000);
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  app.listen(port, () => {
-    console.log(`Smart City Interface running at http://localhost:${port}`);
+  app.listen(port, '0.0.0.0', () => {
+    console.log(`Smart City Interface running on port ${port}`);
   });
 }

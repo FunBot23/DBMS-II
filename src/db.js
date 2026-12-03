@@ -4,14 +4,29 @@ import pg from 'pg';
 const { Pool } = pg;
 
 function buildPoolConfig() {
-  const ssl =
+  let ssl =
     process.env.PGSSLMODE === 'disable'
       ? false
       : { rejectUnauthorized: false };
 
   if (process.env.DATABASE_URL) {
+    let connectionString = process.env.DATABASE_URL.trim();
+    try {
+      const parsed = new URL(connectionString);
+      const sslMode = parsed.searchParams.get('sslmode');
+      if (sslMode === 'disable') {
+        ssl = false;
+      }
+      if (sslMode) {
+        parsed.searchParams.delete('sslmode');
+        connectionString = parsed.toString();
+      }
+    } catch {
+      // Leave connectionString as-is if URL parsing fails
+    }
+
     return {
-      connectionString: process.env.DATABASE_URL,
+      connectionString,
       ssl,
       max: 10,
       idleTimeoutMillis: 30000,

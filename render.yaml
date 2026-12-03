@@ -2,6 +2,7 @@ services:
   - type: web
     name: smart-city-interface
     runtime: node
+    region: singapore
     plan: free
     buildCommand: npm install
     startCommand: npm start
