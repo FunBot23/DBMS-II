@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Smart City Operations Desk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- AUTH SCREEN -->
+  <section id="auth-screen" class="auth-screen" hidden>
+    <div class="auth-shell">
+      <div class="auth-brand-panel">
+        <div class="brand-mark">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Smart City Desk</span>
+        </div>
+        <h1>Municipal infrastructure, complaints, and field maintenance in one workspace.</h1>
+        <p class="auth-lead">
+          Connected live to the team Supabase PostgreSQL database with role-scoped permissions for administrators, city staff, field technicians, and citizens.
+        </p>
+        <div id="auth-db-status" class="db-pill" aria-live="polite">Checking database connection...</div>
+        <dl class="schema-summary" id="auth-schema-counts"></dl>
+      </div>
+
+      <div class="auth-form-panel">
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" id="tab-signin" aria-selected="true" class="auth-tab is-active" data-auth-tab="signin">Sign in</button>
+          <button type="button" role="tab" id="tab-register" aria-selected="false" class="auth-tab" data-auth-tab="register">Register citizen</button>
+        </div>
+
+        <form id="signin-form" class="auth-form" novalidate>
+          <h2>Sign in to your account</h2>
+          <p class="form-intro">Use your assigned city username or email address.</p>
+
+          <div class="field">
+            <label for="login-username">Username or email</label>
+            <input
+              type="text"
+              id="login-username"
+              name="username"
+              autocomplete="username"
+              spellcheck="false"
+              autocorrect="off"
+              autocapitalize="none"
+              enterkeyhint="next"
+              required
+              data-error="login-username-err"
+              placeholder="admin_sara"
+            >
+            <div id="login-username-err" class="error-msg">Enter your username or email address.</div>
+          </div>
+
+          <div class="field">
+            <label for="login-password">Password</label>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="login-password"
+                name="password"
+                autocomplete="current-password"
+                enterkeyhint="done"
+                required
+                data-error="login-password-err"
+              >
+              <button type="button" class="toggle-pw" data-toggle-pw="login-password" aria-pressed="false">Show</button>
+            </div>
+            <div id="login-password-err" class="error-msg">Enter your account password.</div>
+          </div>
+
+          <div id="signin-server-error" class="server-error" role="alert" hidden></div>
+
+          <button type="submit" class="btn btn-primary btn-full">Sign in</button>
+
+          <div class="account-hint">
+            <p class="hint-title">Seeded team accounts in Supabase</p>
+            <div class="chip-row">
+              <button type="button" class="user-chip" data-fill-user="admin_sara">admin_sara (admin)</button>
+              <button type="button" class="user-chip" data-fill-user="emp_elif">emp_elif (employee)</button>
+              <button type="button" class="user-chip" data-fill-user="tech_miles">tech_miles (technician)</button>
+              <button type="button" class="user-chip" data-fill-user="citizen_zuri">citizen_zuri (citizen)</button>
+            </div>
+          </div>
+        </form>
+
+        <form id="register-form" class="auth-form" hidden novalidate>
+          <h2>Create a citizen account</h2>
+          <p class="form-intro">New accounts receive the citizen role to submit and track complaints.</p>
+
+          <div class="field">
+            <label for="reg-username">Username</label>
+            <span id="reg-username-hint" class="hint">At least 3 characters, no spaces</span>
+            <input
+              type="text"
+              id="reg-username"
+              name="username"
+              autocomplete="username"
+              spellcheck="false"
+              autocorrect="off"
+              autocapitalize="none"
+              minlength="3"
+              required
+              aria-describedby="reg-username-hint"
+              data-error="reg-username-err"
+              placeholder="citizen_alex"
+            >
+            <div id="reg-username-err" class="error-msg">Choose a username with at least 3 characters.</div>
+          </div>
+
+          <div class="field">
+            <label for="reg-email">Email address</label>
+            <span id="reg-email-hint" class="hint">Format: name@example.com</span>
+            <input
+              type="email"
+              id="reg-email"
+              name="email"
+              autocomplete="email"
+              spellcheck="false"
+              required
+              aria-describedby="reg-email-hint"
+              data-error="reg-email-err"
+              placeholder="alex@city.gov"
+            >
+            <div id="reg-email-err" class="error-msg">Enter a valid email address.</div>
+          </div>
+
+          <div class="field">
+            <label for="reg-password">Password</label>
+            <span id="reg-password-hint" class="hint">Minimum 6 characters</span>
+            <div class="password-wrap">
+              <input
+                type="password"
+                id="reg-password"
+                name="password"
+                autocomplete="new-password"
+                minlength="6"
+                required
+                aria-describedby="reg-password-hint"
+                data-error="reg-password-err"
+              >
+              <button type="button" class="toggle-pw" data-toggle-pw="reg-password" aria-pressed="false">Show</button>
+            </div>
+            <div id="reg-password-err" class="error-msg">Enter a password with at least 6 characters.</div>
+          </div>
+
+          <div id="register-server-error" class="server-error" role="alert" hidden></div>
+
+          <button type="submit" class="btn btn-primary btn-full">Create account</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="app-shell" hidden>
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="sidebar-header">
+        <div class="brand-mark">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Smart City Desk</span>
+        </div>
+        <button type="button" id="mobile-nav-toggle" class="btn btn-ghost mobile-only" aria-expanded="false" aria-controls="sidebar-nav">Menu</button>
+      </div>
+
+      <nav id="sidebar-nav" class="sidebar-nav">
+        <button type="button" class="nav-item is-active" data-view="overview" aria-current="page">Overview</button>
+        <button type="button" class="nav-item" data-view="complaints">Complaints</button>
+        <button type="button" class="nav-item" data-view="tasks">Maintenance tasks</button>
+        <button type="button" class="nav-item" data-view="assets">City assets</button>
+        <button type="button" class="nav-item" data-view="departments">Departments &amp; locations</button>
+        <button type="button" class="nav-item" data-view="users" data-roles="admin,employee,technician">Users &amp; roles</button>
+        <button type="button" class="nav-item" data-view="analytics">Analytics &amp; PL/SQL</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="db-badge" id="app-db-badge">Supabase connected</div>
+        <div class="user-card">
+          <div class="user-card-name" id="current-username">—</div>
+          <div class="user-card-meta">
+            <span class="role-badge" id="current-role">—</span>
+            <span id="current-dept"></span>
+          </div>
+        </div>
+        <button type="button" id="logout-btn" class="btn btn-outline btn-full">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="workspace-header">
+        <div>
+          <h1 id="view-title">Operations overview</h1>
+          <p id="view-subtitle" class="workspace-subtitle">Live status across city departments, assets, complaints, and field repairs.</p>
+        </div>
+        <div id="view-actions" class="workspace-actions"></div>
+      </header>
+
+      <div id="view-content" class="view-content"></div>
+    </main>
+  </div>
+
+  <!-- CREATE / EDIT MODAL -->
+  <dialog id="record-dialog" class="modal-dialog" closedby="any" aria-labelledby="record-dialog-title">
+    <div class="dialog-head">
+      <h1 id="record-dialog-title" class="dialog-title">Edit record</h1>
+      <button type="button" class="icon-close" data-close-dialog="record-dialog" aria-label="Close dialog">&times;</button>
+    </div>
+    <form id="record-form" class="dialog-form" novalidate>
+      <div id="record-form-fields" class="form-grid"></div>
+      <div id="record-form-error" class="server-error" role="alert" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-outline" data-close-dialog="record-dialog">Cancel</button>
+        <button type="submit" id="record-submit-btn" class="btn btn-primary">Save changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- DELETE CONFIRMATION MODAL -->
+  <dialog id="confirm-dialog" class="modal-dialog modal-sm" aria-labelledby="confirm-dialog-title">
+    <div class="dialog-head">
+      <h1 id="confirm-dialog-title" class="dialog-title">Confirm deletion</h1>
+      <button type="button" class="icon-close" data-close-dialog="confirm-dialog" aria-label="Close dialog">&times;</button>
+    </div>
+    <p id="confirm-dialog-message" class="confirm-copy"></p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-outline" autofocus>Cancel</button>
+      <button type="submit" value="confirm" id="confirm-delete-btn" class="btn btn-danger">Delete record</button>
+    </form>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
