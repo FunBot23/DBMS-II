@@ -1,0 +1,21 @@
+{
+  "name": "smart-city-interface",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "CMPE344 Smart City Management System — Express + HTML/JS interface for Supabase PostgreSQL",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "node --watch src/server.js",
+    "start": "node src/server.js",
+    "db:check": "node src/db-check.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.2",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "pg": "^8.14.1"
+  }
+}
