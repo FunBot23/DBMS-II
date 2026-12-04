@@ -14,8 +14,6 @@ const publicDir = path.resolve(__dirname, '../public');
 export const app = express();
 app.set('trust proxy', 1);
 
-app.use(express.json());
-app.use(attachUser);
 app.use(express.static(publicDir));
 
 app.get('/api/ping', (_req, res) => {
@@ -31,6 +29,9 @@ app.get('/api/health', async (_req, res) => {
     res.status(500).json({ status: 'error', code: err.code || null, message: err.message });
   }
 });
+
+app.use(express.json());
+app.use(attachUser);
 
 app.use('/api/auth', authRoutes);
 app.use('/api', crudRoutes);

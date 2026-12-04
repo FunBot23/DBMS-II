@@ -583,12 +583,6 @@ async function renderOverview() {
 
 async function renderComplaints() {
   const f = state.filters.complaints;
-  const params = new URLSearchParams();
-  if (f.q) params.set('q', f.q);
-  if (f.status) params.set('status', f.status);
-  if (f.priority) params.set('priority', f.priority);
-
-  const rows = await api(`/api/complaints?${params.toString()}`);
   const actionsEl = document.getElementById('view-actions');
   if (canEdit(['admin', 'employee', 'citizen'])) {
     actionsEl.innerHTML = `<button type="button" id="add-complaint-btn" class="btn btn-primary">New complaint</button>`;
@@ -612,92 +606,112 @@ async function renderComplaints() {
           .join('')}
       </select>
     </div>
-
-    <div tabindex="0" role="region" aria-labelledby="cmp-cap" class="table-wrapper">
-      <table>
-        <caption id="cmp-cap">Showing ${rows.length} complaint records</caption>
-        <thead>
-          <tr>
-            <th>Complaint</th>
-            <th>Department</th>
-            <th>Location</th>
-            <th>Reporter</th>
-            <th>Priority</th>
-            <th>Status</th>
-            <th>Logged</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            rows.length
-              ? rows
-                  .map((c) => {
-                    const isStaff = canEdit(['admin', 'employee']);
-                    const isTech = state.user.role_name === 'technician';
-                    const isOwnOpen = state.user.role_name === 'citizen' && c.user_id === state.user.user_id && c.status === 'open';
-                    const canUpdate = isStaff || isTech || isOwnOpen;
-                    const canDelete = isStaff || isOwnOpen;
-                    return `<tr>
-                      <th>#${c.complaint_id} ${esc(c.title)}</th>
-                      <td data-label="Department">${esc(c.department_name)}</td>
-                      <td data-label="Location">${esc(c.district)}, ${esc(c.street)}</td>
-                      <td data-label="Reporter">${esc(c.reporter)}</td>
-                      <td data-label="Priority">${statusPill(c.priority)}</td>
-                      <td data-label="Status">${statusPill(c.status)}</td>
-                      <td data-label="Logged" class="mono">${fmtDate(c.created_at)}</td>
-                      <td data-label="Actions">
-                        <div class="row-actions">
-                          ${canUpdate ? `<button type="button" class="btn btn-outline btn-sm" data-edit-cmp="${c.complaint_id}">Edit</button>` : ''}
-                          ${canDelete ? `<button type="button" class="btn btn-ghost btn-sm" data-del-cmp="${c.complaint_id}">Delete</button>` : ''}
-                        </div>
-                      </td>
-                    </tr>`;
-                  })
-                  .join('')
-              : '<tr><td colspan="8" class="empty-state">No complaints match your filters.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+    <div id="cmp-table-slot"><div class="empty-state">Loading complaints...</div></div>
   `;
 
+  let requestSeq = 0;
+  async function loadRows() {
+    const seq = ++requestSeq;
+    const params = new URLSearchParams();
+    if (f.q) params.set('q', f.q);
+    if (f.status) params.set('status', f.status);
+    if (f.priority) params.set('priority', f.priority);
+
+    const rows = await api(`/api/complaints?${params.toString()}`);
+    if (seq !== requestSeq) return;
+    const slot = document.getElementById('cmp-table-slot');
+    if (!slot) return;
+
+    slot.innerHTML = `
+      <div tabindex="0" role="region" aria-labelledby="cmp-cap" class="table-wrapper">
+        <table>
+          <caption id="cmp-cap">Showing ${rows.length} complaint records</caption>
+          <thead>
+            <tr>
+              <th>Complaint</th>
+              <th>Department</th>
+              <th>Location</th>
+              <th>Reporter</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Logged</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              rows.length
+                ? rows
+                    .map((c) => {
+                      const isStaff = canEdit(['admin', 'employee']);
+                      const isTech = state.user.role_name === 'technician';
+                      const isOwnOpen = state.user.role_name === 'citizen' && c.user_id === state.user.user_id && c.status === 'open';
+                      const canUpdate = isStaff || isTech || isOwnOpen;
+                      const canDelete = isStaff || isOwnOpen;
+                      return `<tr>
+                        <th>#${c.complaint_id} ${esc(c.title)}</th>
+                        <td data-label="Department">${esc(c.department_name)}</td>
+                        <td data-label="Location">${esc(c.district)}, ${esc(c.street)}</td>
+                        <td data-label="Reporter">${esc(c.reporter)}</td>
+                        <td data-label="Priority">${statusPill(c.priority)}</td>
+                        <td data-label="Status">${statusPill(c.status)}</td>
+                        <td data-label="Logged" class="mono">${fmtDate(c.created_at)}</td>
+                        <td data-label="Actions">
+                          <div class="row-actions">
+                            ${canUpdate ? `<button type="button" class="btn btn-outline btn-sm" data-edit-cmp="${c.complaint_id}">Edit</button>` : ''}
+                            ${canDelete ? `<button type="button" class="btn btn-ghost btn-sm" data-del-cmp="${c.complaint_id}">Delete</button>` : ''}
+                          </div>
+                        </td>
+                      </tr>`;
+                    })
+                    .join('')
+                : '<tr><td colspan="8" class="empty-state">No complaints match your filters.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    for (const btn of slot.querySelectorAll('[data-edit-cmp]')) {
+      const row = rows.find((r) => r.complaint_id === Number(btn.dataset.editCmp));
+      btn.addEventListener('click', () => openComplaintModal(row));
+    }
+    for (const btn of slot.querySelectorAll('[data-del-cmp]')) {
+      const row = rows.find((r) => r.complaint_id === Number(btn.dataset.delCmp));
+      btn.addEventListener('click', async () => {
+        const ok = await confirmDelete(
+          `Delete complaint #${row.complaint_id} ("${row.title}")? Any linked maintenance tasks will also be removed via ON DELETE CASCADE.`
+        );
+        if (!ok) return;
+        try {
+          await api(`/api/complaints/${row.complaint_id}`, { method: 'DELETE' });
+          await loadLookups();
+          toast(`Deleted complaint #${row.complaint_id}`, 'success');
+          await loadRows();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
+  }
+
+  const refresh = () => loadRows().catch((err) => toast(err.message, 'error'));
   let searchTimer;
   document.getElementById('cmp-search').addEventListener('input', (e) => {
     f.q = e.target.value;
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(renderComplaints, 220);
+    searchTimer = setTimeout(refresh, 220);
   });
   document.getElementById('cmp-status').addEventListener('change', (e) => {
     f.status = e.target.value;
-    renderComplaints();
+    refresh();
   });
   document.getElementById('cmp-priority').addEventListener('change', (e) => {
     f.priority = e.target.value;
-    renderComplaints();
+    refresh();
   });
 
-  for (const btn of content.querySelectorAll('[data-edit-cmp]')) {
-    const row = rows.find((r) => r.complaint_id === Number(btn.dataset.editCmp));
-    btn.addEventListener('click', () => openComplaintModal(row));
-  }
-  for (const btn of content.querySelectorAll('[data-del-cmp]')) {
-    const row = rows.find((r) => r.complaint_id === Number(btn.dataset.delCmp));
-    btn.addEventListener('click', async () => {
-      const ok = await confirmDelete(
-        `Delete complaint #${row.complaint_id} ("${row.title}")? Any linked maintenance tasks will also be removed via ON DELETE CASCADE.`
-      );
-      if (!ok) return;
-      try {
-        await api(`/api/complaints/${row.complaint_id}`, { method: 'DELETE' });
-        await loadLookups();
-        toast(`Deleted complaint #${row.complaint_id}`, 'success');
-        await renderComplaints();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    });
-  }
+  await loadRows();
 }
 
 function openComplaintModal(row = null) {
@@ -978,12 +992,6 @@ function openTaskModal(row = null) {
 
 async function renderAssets() {
   const f = state.filters.assets;
-  const params = new URLSearchParams();
-  if (f.q) params.set('q', f.q);
-  if (f.status) params.set('status', f.status);
-  if (f.asset_type) params.set('asset_type', f.asset_type);
-
-  const rows = await api(`/api/assets?${params.toString()}`);
   const actionsEl = document.getElementById('view-actions');
   if (canEdit(['admin', 'employee'])) {
     actionsEl.innerHTML = `<button type="button" id="add-asset-btn" class="btn btn-primary">Add city asset</button>`;
@@ -1007,85 +1015,105 @@ async function renderAssets() {
           .join('')}
       </select>
     </div>
-
-    <div tabindex="0" role="region" aria-labelledby="ast-cap" class="table-wrapper">
-      <table>
-        <caption id="ast-cap">Showing ${rows.length} infrastructure assets</caption>
-        <thead>
-          <tr>
-            <th>Asset</th>
-            <th>Type</th>
-            <th>Department</th>
-            <th>Location</th>
-            <th>Status</th>
-            <th>Installed</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            rows.length
-              ? rows
-                  .map((a) => {
-                    const isStaff = canEdit(['admin', 'employee']);
-                    const isTech = state.user.role_name === 'technician';
-                    return `<tr>
-                      <th>${esc(a.name)}</th>
-                      <td data-label="Type">${esc(fmtLabel(a.asset_type))}</td>
-                      <td data-label="Department">${esc(a.department_name)}</td>
-                      <td data-label="Location">${esc(a.district)}, ${esc(a.street)}</td>
-                      <td data-label="Status">${statusPill(a.status)}</td>
-                      <td data-label="Installed" class="mono">${fmtDate(a.installed_on)}</td>
-                      <td data-label="Actions">
-                        <div class="row-actions">
-                          ${isStaff || isTech ? `<button type="button" class="btn btn-outline btn-sm" data-edit-ast="${a.asset_id}">Edit</button>` : ''}
-                          ${isStaff ? `<button type="button" class="btn btn-ghost btn-sm" data-del-ast="${a.asset_id}">Delete</button>` : ''}
-                        </div>
-                      </td>
-                    </tr>`;
-                  })
-                  .join('')
-              : '<tr><td colspan="7" class="empty-state">No city assets match your filters.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+    <div id="ast-table-slot"><div class="empty-state">Loading city assets...</div></div>
   `;
 
+  let requestSeq = 0;
+  async function loadRows() {
+    const seq = ++requestSeq;
+    const params = new URLSearchParams();
+    if (f.q) params.set('q', f.q);
+    if (f.status) params.set('status', f.status);
+    if (f.asset_type) params.set('asset_type', f.asset_type);
+
+    const rows = await api(`/api/assets?${params.toString()}`);
+    if (seq !== requestSeq) return;
+    const slot = document.getElementById('ast-table-slot');
+    if (!slot) return;
+
+    slot.innerHTML = `
+      <div tabindex="0" role="region" aria-labelledby="ast-cap" class="table-wrapper">
+        <table>
+          <caption id="ast-cap">Showing ${rows.length} infrastructure assets</caption>
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Type</th>
+              <th>Department</th>
+              <th>Location</th>
+              <th>Status</th>
+              <th>Installed</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              rows.length
+                ? rows
+                    .map((a) => {
+                      const isStaff = canEdit(['admin', 'employee']);
+                      const isTech = state.user.role_name === 'technician';
+                      return `<tr>
+                        <th>${esc(a.name)}</th>
+                        <td data-label="Type">${esc(fmtLabel(a.asset_type))}</td>
+                        <td data-label="Department">${esc(a.department_name)}</td>
+                        <td data-label="Location">${esc(a.district)}, ${esc(a.street)}</td>
+                        <td data-label="Status">${statusPill(a.status)}</td>
+                        <td data-label="Installed" class="mono">${fmtDate(a.installed_on)}</td>
+                        <td data-label="Actions">
+                          <div class="row-actions">
+                            ${isStaff || isTech ? `<button type="button" class="btn btn-outline btn-sm" data-edit-ast="${a.asset_id}">Edit</button>` : ''}
+                            ${isStaff ? `<button type="button" class="btn btn-ghost btn-sm" data-del-ast="${a.asset_id}">Delete</button>` : ''}
+                          </div>
+                        </td>
+                      </tr>`;
+                    })
+                    .join('')
+                : '<tr><td colspan="7" class="empty-state">No city assets match your filters.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    for (const btn of slot.querySelectorAll('[data-edit-ast]')) {
+      const row = rows.find((r) => r.asset_id === Number(btn.dataset.editAst));
+      btn.addEventListener('click', () => openAssetModal(row));
+    }
+    for (const btn of slot.querySelectorAll('[data-del-ast]')) {
+      const row = rows.find((r) => r.asset_id === Number(btn.dataset.delAst));
+      btn.addEventListener('click', async () => {
+        const ok = await confirmDelete(`Delete asset "${row.name}"? Deletion fails if maintenance tasks still reference it.`);
+        if (!ok) return;
+        try {
+          await api(`/api/assets/${row.asset_id}`, { method: 'DELETE' });
+          await loadLookups();
+          toast(`Deleted asset "${row.name}"`, 'success');
+          await loadRows();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+    }
+  }
+
+  const refresh = () => loadRows().catch((err) => toast(err.message, 'error'));
   let timer;
   document.getElementById('ast-search').addEventListener('input', (e) => {
     f.q = e.target.value;
     clearTimeout(timer);
-    timer = setTimeout(renderAssets, 220);
+    timer = setTimeout(refresh, 220);
   });
   document.getElementById('ast-type').addEventListener('change', (e) => {
     f.asset_type = e.target.value;
-    renderAssets();
+    refresh();
   });
   document.getElementById('ast-status').addEventListener('change', (e) => {
     f.status = e.target.value;
-    renderAssets();
+    refresh();
   });
 
-  for (const btn of content.querySelectorAll('[data-edit-ast]')) {
-    const row = rows.find((r) => r.asset_id === Number(btn.dataset.editAst));
-    btn.addEventListener('click', () => openAssetModal(row));
-  }
-  for (const btn of content.querySelectorAll('[data-del-ast]')) {
-    const row = rows.find((r) => r.asset_id === Number(btn.dataset.delAst));
-    btn.addEventListener('click', async () => {
-      const ok = await confirmDelete(`Delete asset "${row.name}"? Deletion fails if maintenance tasks still reference it.`);
-      if (!ok) return;
-      try {
-        await api(`/api/assets/${row.asset_id}`, { method: 'DELETE' });
-        await loadLookups();
-        toast(`Deleted asset "${row.name}"`, 'success');
-        await renderAssets();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    });
-  }
+  await loadRows();
 }
 
 function openAssetModal(row = null) {

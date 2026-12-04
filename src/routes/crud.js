@@ -19,8 +19,8 @@ const COMPLAINT_PRIORITIES = ['low', 'medium', 'high'];
 const TASK_STATUSES = ['pending', 'in_progress', 'done'];
 
 function parseId(raw, label = 'ID') {
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) {
+  const id = typeof raw === 'number' || typeof raw === 'string' ? Number(raw) : NaN;
+  if (!Number.isInteger(id) || id <= 0 || id > 2147483647) {
     const err = new Error(`Invalid ${label}.`);
     err.status = 400;
     throw err;
@@ -30,13 +30,7 @@ function parseId(raw, label = 'ID') {
 
 function parseOptionalId(raw) {
   if (raw === undefined || raw === null || raw === '') return null;
-  const id = Number(raw);
-  if (!Number.isInteger(id) || id <= 0) {
-    const err = new Error('Invalid reference ID.');
-    err.status = 400;
-    throw err;
-  }
-  return id;
+  return parseId(raw, 'reference ID');
 }
 
 function parseNonNegativeNumber(raw, label) {
@@ -72,39 +66,46 @@ function handlePgError(err, res, next) {
 
 /* ---------------- LOOKUPS & OVERVIEW ---------------- */
 
-router.get('/lookups', async (_req, res, next) => {
+router.get('/lookups', async (req, res, next) => {
   try {
+    const isCitizen = req.user.role_name === 'citizen';
     const [roles, departments, locations, technicians, citizens, assets, complaints] =
       await Promise.all([
         query(`SELECT role_id, role_name, description FROM roles ORDER BY role_id`),
         query(`SELECT department_id, name, budget, phone FROM departments ORDER BY name`),
         query(`SELECT location_id, district, street, description FROM locations ORDER BY district, street`),
-        query(
-          `SELECT u.user_id, u.username, u.department_id, d.name AS department_name
-           FROM users u
-           JOIN roles r ON r.role_id = u.role_id
-           LEFT JOIN departments d ON d.department_id = u.department_id
-           WHERE r.role_name = 'technician'
-           ORDER BY u.username`
-        ),
-        query(
-          `SELECT u.user_id, u.username, r.role_name
-           FROM users u
-           JOIN roles r ON r.role_id = u.role_id
-           ORDER BY u.username`
-        ),
+        isCitizen
+          ? Promise.resolve({ rows: [] })
+          : query(
+              `SELECT u.user_id, u.username, u.department_id, d.name AS department_name
+               FROM users u
+               JOIN roles r ON r.role_id = u.role_id
+               LEFT JOIN departments d ON d.department_id = u.department_id
+               WHERE r.role_name = 'technician'
+               ORDER BY u.username`
+            ),
+        isCitizen
+          ? Promise.resolve({ rows: [] })
+          : query(
+              `SELECT u.user_id, u.username, r.role_name
+               FROM users u
+               JOIN roles r ON r.role_id = u.role_id
+               ORDER BY u.username`
+            ),
         query(
           `SELECT a.asset_id, a.name, a.asset_type, a.status, l.district, l.street
            FROM assets a
            JOIN locations l ON l.location_id = a.location_id
            ORDER BY a.asset_id`
         ),
-        query(
-          `SELECT c.complaint_id, c.title, c.status, c.priority, d.name AS department_name
-           FROM complaints c
-           JOIN departments d ON d.department_id = c.department_id
-           ORDER BY c.complaint_id DESC`
-        ),
+        isCitizen
+          ? Promise.resolve({ rows: [] })
+          : query(
+              `SELECT c.complaint_id, c.title, c.status, c.priority, d.name AS department_name
+               FROM complaints c
+               JOIN departments d ON d.department_id = c.department_id
+               ORDER BY c.complaint_id DESC`
+            ),
       ]);
 
     res.json({
@@ -686,7 +687,7 @@ router.post('/complaints', requireRoles('admin', 'employee', 'citizen'), async (
   }
 });
 
-router.put('/complaints/:id', async (req, res, next) => {
+router.put('/complaints/:id', requireRoles('admin', 'employee', 'technician', 'citizen'), async (req, res, next) => {
   try {
     const id = parseId(req.params.id, 'complaint ID');
     const existing = await query(`SELECT * FROM complaints WHERE complaint_id = $1`, [id]);
