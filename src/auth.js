@@ -3,6 +3,7 @@ import { query } from './db.js';
 
 const COOKIE_NAME = 'scms_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+export const BCRYPT_ROUNDS = 10;
 
 function resolveSessionSecret() {
   if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;

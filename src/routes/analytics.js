@@ -208,17 +208,7 @@ ORDER BY complaint_count DESC, d.name;`,
 ];
 
 router.get('/queries', (_req, res) => {
-  res.json(
-    ANALYTICAL_QUERIES.map(({ id, title, category, summary, chartLabel, chartValue, sql }) => ({
-      id,
-      title,
-      category,
-      summary,
-      chartLabel,
-      chartValue,
-      sql,
-    }))
-  );
+  res.json(ANALYTICAL_QUERIES);
 });
 
 router.get('/queries/:id', async (req, res, next) => {

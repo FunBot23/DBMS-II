@@ -26,7 +26,12 @@ app.get('/api/health', async (_req, res) => {
     res.json(health);
   } catch (err) {
     console.error('[/api/health] DB check failed:', err.code || '', err.message);
-    res.status(500).json({ status: 'error', code: err.code || null, message: err.message });
+    const isProd = process.env.NODE_ENV === 'production';
+    res.status(500).json({
+      status: 'error',
+      code: isProd ? null : err.code || null,
+      message: isProd ? 'Database unavailable' : err.message,
+    });
   }
 });
 
@@ -43,7 +48,11 @@ app.use('/api', (_req, res) => {
 
 app.use((err, _req, res, _next) => {
   console.error(err);
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+  const status = err.status || 500;
+  const isProd = process.env.NODE_ENV === 'production';
+  res.status(status).json({
+    error: status >= 500 && isProd ? 'Internal server error' : err.message || 'Internal server error',
+  });
 });
 
 const port = Number(process.env.PORT || 3000);

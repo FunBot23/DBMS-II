@@ -2,6 +2,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { query } from '../db.js';
 import {
+  BCRYPT_ROUNDS,
   createSessionToken,
   setSessionCookie,
   clearSessionCookie,
@@ -85,7 +86,7 @@ router.post('/register', async (req, res, next) => {
       return res.status(500).json({ error: 'Citizen role is missing from the roles table.' });
     }
 
-    const passwordHash = await bcrypt.hash(password, 6);
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const inserted = await query(
       `INSERT INTO users (username, password_hash, email, role_id, department_id)
        VALUES ($1, $2, $3, $4, NULL)
