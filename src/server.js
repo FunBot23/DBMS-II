@@ -14,7 +14,7 @@ const publicDir = path.resolve(__dirname, '../public');
 export const app = express();
 app.set('trust proxy', 1);
 
-app.get('/healthz', (_req, res) => {
+app.get(['/api/ping', '/healthz'], (_req, res) => {
   res.status(200).json({ status: 'ok' });
 });
 
