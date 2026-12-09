@@ -5,7 +5,7 @@
   "type": "module",
   "description": "CMPE344 Smart City Management System — Express + HTML/JS interface for Supabase PostgreSQL",
   "engines": {
-    "node": ">=20"
+    "node": "22.x"
   },
   "scripts": {
     "dev": "node --watch src/server.js",

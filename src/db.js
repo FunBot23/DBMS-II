@@ -49,32 +49,39 @@ function buildPoolConfig() {
 
 export const pool = new Pool(buildPoolConfig());
 
+pool.on('error', (err) => {
+  console.error('Unexpected PostgreSQL pool error:', err.message);
+});
+
 export function query(text, params = []) {
   return pool.query(text, params);
 }
 
 export async function getDatabaseHealth() {
-  const meta = await query(
-    `SELECT current_database() AS database,
+  const result = await query(
+    `WITH counts AS (
+       SELECT 'roles' AS table_name, COUNT(*)::int AS row_count FROM roles
+       UNION ALL SELECT 'departments', COUNT(*)::int FROM departments
+       UNION ALL SELECT 'locations', COUNT(*)::int FROM locations
+       UNION ALL SELECT 'users', COUNT(*)::int FROM users
+       UNION ALL SELECT 'assets', COUNT(*)::int FROM assets
+       UNION ALL SELECT 'complaints', COUNT(*)::int FROM complaints
+       UNION ALL SELECT 'maintenance_tasks', COUNT(*)::int FROM maintenance_tasks
+     )
+     SELECT current_database() AS database,
             current_user AS db_user,
             NOW() AS server_time,
-            version() AS pg_version`
+            version() AS pg_version,
+            (SELECT json_agg(counts ORDER BY table_name) FROM counts) AS tables`
   );
 
-  const tables = await query(
-    `SELECT 'roles' AS table_name, COUNT(*)::int AS row_count FROM roles
-     UNION ALL SELECT 'departments', COUNT(*)::int FROM departments
-     UNION ALL SELECT 'locations', COUNT(*)::int FROM locations
-     UNION ALL SELECT 'users', COUNT(*)::int FROM users
-     UNION ALL SELECT 'assets', COUNT(*)::int FROM assets
-     UNION ALL SELECT 'complaints', COUNT(*)::int FROM complaints
-     UNION ALL SELECT 'maintenance_tasks', COUNT(*)::int FROM maintenance_tasks
-     ORDER BY table_name`
-  );
-
+  const row = result.rows[0];
   return {
     status: 'ok',
-    ...meta.rows[0],
-    tables: tables.rows,
+    database: row.database,
+    db_user: row.db_user,
+    server_time: row.server_time,
+    pg_version: row.pg_version,
+    tables: row.tables || [],
   };
 }

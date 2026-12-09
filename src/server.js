@@ -14,6 +14,10 @@ const publicDir = path.resolve(__dirname, '../public');
 export const app = express();
 app.set('trust proxy', 1);
 
+app.get('/healthz', (_req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
 app.use(express.json());
 app.use(attachUser);
 app.use(express.static(publicDir));
@@ -23,6 +27,7 @@ app.get('/api/health', async (_req, res) => {
     const health = await getDatabaseHealth();
     res.json(health);
   } catch (err) {
+    console.error('Health check failed:', err);
     res.status(500).json({ status: 'error', message: err.message });
   }
 });
@@ -42,7 +47,9 @@ app.use((err, _req, res, _next) => {
 
 const port = Number(process.env.PORT || 3000);
 if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
-  app.listen(port, '0.0.0.0', () => {
+  const server = app.listen(port, '0.0.0.0', () => {
     console.log(`Smart City Interface running on port ${port}`);
   });
+  server.keepAliveTimeout = 120000;
+  server.headersTimeout = 120000;
 }
