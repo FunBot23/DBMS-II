@@ -785,12 +785,17 @@ tbody tr:hover td {
 
 @container (width < 620px) {
   table,
+  caption,
   thead,
   tbody,
   tr,
   th,
   td {
     display: block;
+  }
+
+  caption {
+    width: 100%;
   }
 
   thead {
