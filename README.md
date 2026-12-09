@@ -34,4 +34,4 @@ npm run dev                   # open http://localhost:3000
 
 ## Cloud Deployment ($0/month)
 
-- **Render:** Connect this GitHub repo using `render.yaml`, then set `DATABASE_URL` (your Supabase connection string). 
+- **Render:** Connect this GitHub repo using `render.yaml`, then set `DATABASE_URL` (your Supabase connection string).

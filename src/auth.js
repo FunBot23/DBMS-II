@@ -3,13 +3,17 @@ import { query } from './db.js';
 
 const COOKIE_NAME = 'scms_session';
 const SESSION_TTL_MS = 1000 * 60 * 60 * 12; // 12 hours
+export const BCRYPT_ROUNDS = 10;
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  crypto
-    .createHash('sha256')
-    .update(`scms-dev-${process.env.PGHOST || 'local'}-${process.env.PGUSER || 'pg'}`)
-    .digest('hex');
+function resolveSessionSecret() {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('SESSION_SECRET environment variable is required in production.');
+  }
+  return crypto.randomBytes(32).toString('hex');
+}
+
+const SESSION_SECRET = resolveSessionSecret();
 
 function signPayload(encodedPayload) {
   return crypto
@@ -59,7 +63,12 @@ export function parseCookies(cookieHeader = '') {
     if (idx === -1) continue;
     const key = part.slice(0, idx).trim();
     const val = part.slice(idx + 1).trim();
-    if (key) cookies[key] = decodeURIComponent(val);
+    if (!key) continue;
+    try {
+      cookies[key] = decodeURIComponent(val);
+    } catch {
+      cookies[key] = val;
+    }
   }
   return cookies;
 }

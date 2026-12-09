@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { query } from '../db.js';
-import { requireAuth } from '../auth.js';
+import { requireRoles } from '../auth.js';
 
 const router = Router();
-router.use(requireAuth);
+router.use(requireRoles('admin', 'employee', 'technician'));
 
 export const ANALYTICAL_QUERIES = [
   {
@@ -13,22 +13,47 @@ export const ANALYTICAL_QUERIES = [
     summary: 'Compares each municipal department budget against active assets, open complaints, and total repair spend.',
     chartLabel: 'department',
     chartValue: 'maintenance_spend',
-    sql: `SELECT
+    sql: `WITH dept_assets AS (
+  SELECT department_id, COUNT(*)::int AS asset_count
+  FROM assets
+  GROUP BY department_id
+),
+dept_complaints AS (
+  SELECT
+    department_id,
+    COUNT(*)::int AS total_complaints,
+    COUNT(*) FILTER (WHERE status <> 'closed')::int AS open_complaints
+  FROM complaints
+  GROUP BY department_id
+),
+dept_tasks AS (
+  SELECT department_id, SUM(cost) AS maintenance_spend
+  FROM (
+    SELECT a.department_id, t.task_id, t.cost
+    FROM maintenance_tasks t
+    JOIN assets a ON a.asset_id = t.asset_id
+    UNION
+    SELECT c.department_id, t.task_id, t.cost
+    FROM maintenance_tasks t
+    JOIN complaints c ON c.complaint_id = t.complaint_id
+  ) distinct_tasks
+  GROUP BY department_id
+)
+SELECT
   d.name AS department,
   d.budget::numeric(12,2) AS annual_budget,
-  COUNT(DISTINCT a.asset_id)::int AS asset_count,
-  COUNT(DISTINCT c.complaint_id)::int AS total_complaints,
-  COUNT(DISTINCT c.complaint_id) FILTER (WHERE c.status <> 'closed')::int AS open_complaints,
-  COALESCE(SUM(t.cost), 0)::numeric(12,2) AS maintenance_spend,
+  COALESCE(da.asset_count, 0) AS asset_count,
+  COALESCE(dc.total_complaints, 0) AS total_complaints,
+  COALESCE(dc.open_complaints, 0) AS open_complaints,
+  COALESCE(dt.maintenance_spend, 0)::numeric(12,2) AS maintenance_spend,
   ROUND(
-    CASE WHEN d.budget > 0 THEN (COALESCE(SUM(t.cost), 0) / d.budget) * 100 ELSE 0 END,
+    CASE WHEN d.budget > 0 THEN (COALESCE(dt.maintenance_spend, 0) / d.budget) * 100 ELSE 0 END,
     2
   ) AS budget_used_pct
 FROM departments d
-LEFT JOIN assets a ON a.department_id = d.department_id
-LEFT JOIN complaints c ON c.department_id = d.department_id
-LEFT JOIN maintenance_tasks t ON t.asset_id = a.asset_id OR t.complaint_id = c.complaint_id
-GROUP BY d.department_id, d.name, d.budget
+LEFT JOIN dept_assets da ON da.department_id = d.department_id
+LEFT JOIN dept_complaints dc ON dc.department_id = d.department_id
+LEFT JOIN dept_tasks dt ON dt.department_id = d.department_id
 ORDER BY maintenance_spend DESC, d.name;`,
   },
   {
@@ -183,17 +208,7 @@ ORDER BY complaint_count DESC, d.name;`,
 ];
 
 router.get('/queries', (_req, res) => {
-  res.json(
-    ANALYTICAL_QUERIES.map(({ id, title, category, summary, chartLabel, chartValue, sql }) => ({
-      id,
-      title,
-      category,
-      summary,
-      chartLabel,
-      chartValue,
-      sql,
-    }))
-  );
+  res.json(ANALYTICAL_QUERIES);
 });
 
 router.get('/queries/:id', async (req, res, next) => {

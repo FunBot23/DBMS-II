@@ -14,8 +14,6 @@ const state = {
   },
   queries: [],
   activeQueryId: null,
-  activeQueryResult: null,
-  routines: null,
 };
 
 /* ---------- HELPERS ---------- */
@@ -252,6 +250,30 @@ function confirmDelete(message) {
     confirmDialog.addEventListener('close', onClose);
     confirmDialog.showModal();
   });
+}
+
+function bindDeleteButtons(
+  container,
+  attr,
+  rows,
+  { idKey, url, confirmMessage, successMessage, refreshLookups = true, onDone }
+) {
+  for (const btn of container.querySelectorAll(`[data-${attr}]`)) {
+    const id = Number(btn.getAttribute(`data-${attr}`));
+    const row = rows.find((r) => r[idKey] === id);
+    btn.addEventListener('click', async () => {
+      const ok = await confirmDelete(confirmMessage(row));
+      if (!ok) return;
+      try {
+        await api(url(row), { method: 'DELETE' });
+        if (refreshLookups) await loadLookups();
+        toast(successMessage(row), 'success');
+        await onDone();
+      } catch (err) {
+        toast(err.message, 'error');
+      }
+    });
+  }
 }
 
 for (const btn of document.querySelectorAll('[data-close-dialog]')) {
@@ -583,12 +605,6 @@ async function renderOverview() {
 
 async function renderComplaints() {
   const f = state.filters.complaints;
-  const params = new URLSearchParams();
-  if (f.q) params.set('q', f.q);
-  if (f.status) params.set('status', f.status);
-  if (f.priority) params.set('priority', f.priority);
-
-  const rows = await api(`/api/complaints?${params.toString()}`);
   const actionsEl = document.getElementById('view-actions');
   if (canEdit(['admin', 'employee', 'citizen'])) {
     actionsEl.innerHTML = `<button type="button" id="add-complaint-btn" class="btn btn-primary">New complaint</button>`;
@@ -612,92 +628,103 @@ async function renderComplaints() {
           .join('')}
       </select>
     </div>
-
-    <div tabindex="0" role="region" aria-labelledby="cmp-cap" class="table-wrapper">
-      <table>
-        <caption id="cmp-cap">Showing ${rows.length} complaint records</caption>
-        <thead>
-          <tr>
-            <th>Complaint</th>
-            <th>Department</th>
-            <th>Location</th>
-            <th>Reporter</th>
-            <th>Priority</th>
-            <th>Status</th>
-            <th>Logged</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            rows.length
-              ? rows
-                  .map((c) => {
-                    const isStaff = canEdit(['admin', 'employee']);
-                    const isTech = state.user.role_name === 'technician';
-                    const isOwnOpen = state.user.role_name === 'citizen' && c.user_id === state.user.user_id && c.status === 'open';
-                    const canUpdate = isStaff || isTech || isOwnOpen;
-                    const canDelete = isStaff || isOwnOpen;
-                    return `<tr>
-                      <th>#${c.complaint_id} ${esc(c.title)}</th>
-                      <td data-label="Department">${esc(c.department_name)}</td>
-                      <td data-label="Location">${esc(c.district)}, ${esc(c.street)}</td>
-                      <td data-label="Reporter">${esc(c.reporter)}</td>
-                      <td data-label="Priority">${statusPill(c.priority)}</td>
-                      <td data-label="Status">${statusPill(c.status)}</td>
-                      <td data-label="Logged" class="mono">${fmtDate(c.created_at)}</td>
-                      <td data-label="Actions">
-                        <div class="row-actions">
-                          ${canUpdate ? `<button type="button" class="btn btn-outline btn-sm" data-edit-cmp="${c.complaint_id}">Edit</button>` : ''}
-                          ${canDelete ? `<button type="button" class="btn btn-ghost btn-sm" data-del-cmp="${c.complaint_id}">Delete</button>` : ''}
-                        </div>
-                      </td>
-                    </tr>`;
-                  })
-                  .join('')
-              : '<tr><td colspan="8" class="empty-state">No complaints match your filters.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+    <div id="cmp-table-slot"><div class="empty-state">Loading complaints...</div></div>
   `;
 
+  let requestSeq = 0;
+  async function loadRows() {
+    const seq = ++requestSeq;
+    const params = new URLSearchParams();
+    if (f.q) params.set('q', f.q);
+    if (f.status) params.set('status', f.status);
+    if (f.priority) params.set('priority', f.priority);
+
+    const rows = await api(`/api/complaints?${params.toString()}`);
+    if (seq !== requestSeq) return;
+    const slot = document.getElementById('cmp-table-slot');
+    if (!slot) return;
+
+    slot.innerHTML = `
+      <div tabindex="0" role="region" aria-labelledby="cmp-cap" class="table-wrapper">
+        <table>
+          <caption id="cmp-cap">Showing ${rows.length} complaint records</caption>
+          <thead>
+            <tr>
+              <th>Complaint</th>
+              <th>Department</th>
+              <th>Location</th>
+              <th>Reporter</th>
+              <th>Priority</th>
+              <th>Status</th>
+              <th>Logged</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              rows.length
+                ? rows
+                    .map((c) => {
+                      const isStaff = canEdit(['admin', 'employee']);
+                      const isTech = state.user.role_name === 'technician';
+                      const isOwnOpen = state.user.role_name === 'citizen' && c.user_id === state.user.user_id && c.status === 'open';
+                      const canUpdate = isStaff || isTech || isOwnOpen;
+                      const canDelete = isStaff || isOwnOpen;
+                      return `<tr>
+                        <th>#${c.complaint_id} ${esc(c.title)}</th>
+                        <td data-label="Department">${esc(c.department_name)}</td>
+                        <td data-label="Location">${esc(c.district)}, ${esc(c.street)}</td>
+                        <td data-label="Reporter">${esc(c.reporter)}</td>
+                        <td data-label="Priority">${statusPill(c.priority)}</td>
+                        <td data-label="Status">${statusPill(c.status)}</td>
+                        <td data-label="Logged" class="mono">${fmtDate(c.created_at)}</td>
+                        <td data-label="Actions">
+                          <div class="row-actions">
+                            ${canUpdate ? `<button type="button" class="btn btn-outline btn-sm" data-edit-cmp="${c.complaint_id}">Edit</button>` : ''}
+                            ${canDelete ? `<button type="button" class="btn btn-ghost btn-sm" data-del-cmp="${c.complaint_id}">Delete</button>` : ''}
+                          </div>
+                        </td>
+                      </tr>`;
+                    })
+                    .join('')
+                : '<tr><td colspan="8" class="empty-state">No complaints match your filters.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    for (const btn of slot.querySelectorAll('[data-edit-cmp]')) {
+      const row = rows.find((r) => r.complaint_id === Number(btn.dataset.editCmp));
+      btn.addEventListener('click', () => openComplaintModal(row));
+    }
+    bindDeleteButtons(slot, 'del-cmp', rows, {
+      idKey: 'complaint_id',
+      url: (r) => `/api/complaints/${r.complaint_id}`,
+      confirmMessage: (r) =>
+        `Delete complaint #${r.complaint_id} ("${r.title}")? Any linked maintenance tasks will also be removed via ON DELETE CASCADE.`,
+      successMessage: (r) => `Deleted complaint #${r.complaint_id}`,
+      onDone: loadRows,
+    });
+  }
+
+  const refresh = () => loadRows().catch((err) => toast(err.message, 'error'));
   let searchTimer;
   document.getElementById('cmp-search').addEventListener('input', (e) => {
     f.q = e.target.value;
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(renderComplaints, 220);
+    searchTimer = setTimeout(refresh, 220);
   });
   document.getElementById('cmp-status').addEventListener('change', (e) => {
     f.status = e.target.value;
-    renderComplaints();
+    refresh();
   });
   document.getElementById('cmp-priority').addEventListener('change', (e) => {
     f.priority = e.target.value;
-    renderComplaints();
+    refresh();
   });
 
-  for (const btn of content.querySelectorAll('[data-edit-cmp]')) {
-    const row = rows.find((r) => r.complaint_id === Number(btn.dataset.editCmp));
-    btn.addEventListener('click', () => openComplaintModal(row));
-  }
-  for (const btn of content.querySelectorAll('[data-del-cmp]')) {
-    const row = rows.find((r) => r.complaint_id === Number(btn.dataset.delCmp));
-    btn.addEventListener('click', async () => {
-      const ok = await confirmDelete(
-        `Delete complaint #${row.complaint_id} ("${row.title}")? Any linked maintenance tasks will also be removed via ON DELETE CASCADE.`
-      );
-      if (!ok) return;
-      try {
-        await api(`/api/complaints/${row.complaint_id}`, { method: 'DELETE' });
-        await loadLookups();
-        toast(`Deleted complaint #${row.complaint_id}`, 'success');
-        await renderComplaints();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    });
-  }
+  await loadRows();
 }
 
 function openComplaintModal(row = null) {
@@ -874,20 +901,14 @@ async function renderTasks() {
     const row = rows.find((r) => r.task_id === Number(btn.dataset.editTask));
     btn.addEventListener('click', () => openTaskModal(row));
   }
-  for (const btn of content.querySelectorAll('[data-del-task]')) {
-    const row = rows.find((r) => r.task_id === Number(btn.dataset.delTask));
-    btn.addEventListener('click', async () => {
-      const ok = await confirmDelete(`Delete maintenance task #${row.task_id}?`);
-      if (!ok) return;
-      try {
-        await api(`/api/tasks/${row.task_id}`, { method: 'DELETE' });
-        toast(`Deleted task #${row.task_id}`, 'success');
-        await renderTasks();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    });
-  }
+  bindDeleteButtons(content, 'del-task', rows, {
+    idKey: 'task_id',
+    url: (r) => `/api/tasks/${r.task_id}`,
+    confirmMessage: (r) => `Delete maintenance task #${r.task_id}?`,
+    successMessage: (r) => `Deleted task #${r.task_id}`,
+    refreshLookups: false,
+    onDone: renderTasks,
+  });
 }
 
 function openTaskModal(row = null) {
@@ -978,12 +999,6 @@ function openTaskModal(row = null) {
 
 async function renderAssets() {
   const f = state.filters.assets;
-  const params = new URLSearchParams();
-  if (f.q) params.set('q', f.q);
-  if (f.status) params.set('status', f.status);
-  if (f.asset_type) params.set('asset_type', f.asset_type);
-
-  const rows = await api(`/api/assets?${params.toString()}`);
   const actionsEl = document.getElementById('view-actions');
   if (canEdit(['admin', 'employee'])) {
     actionsEl.innerHTML = `<button type="button" id="add-asset-btn" class="btn btn-primary">Add city asset</button>`;
@@ -1007,85 +1022,97 @@ async function renderAssets() {
           .join('')}
       </select>
     </div>
-
-    <div tabindex="0" role="region" aria-labelledby="ast-cap" class="table-wrapper">
-      <table>
-        <caption id="ast-cap">Showing ${rows.length} infrastructure assets</caption>
-        <thead>
-          <tr>
-            <th>Asset</th>
-            <th>Type</th>
-            <th>Department</th>
-            <th>Location</th>
-            <th>Status</th>
-            <th>Installed</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            rows.length
-              ? rows
-                  .map((a) => {
-                    const isStaff = canEdit(['admin', 'employee']);
-                    const isTech = state.user.role_name === 'technician';
-                    return `<tr>
-                      <th>${esc(a.name)}</th>
-                      <td data-label="Type">${esc(fmtLabel(a.asset_type))}</td>
-                      <td data-label="Department">${esc(a.department_name)}</td>
-                      <td data-label="Location">${esc(a.district)}, ${esc(a.street)}</td>
-                      <td data-label="Status">${statusPill(a.status)}</td>
-                      <td data-label="Installed" class="mono">${fmtDate(a.installed_on)}</td>
-                      <td data-label="Actions">
-                        <div class="row-actions">
-                          ${isStaff || isTech ? `<button type="button" class="btn btn-outline btn-sm" data-edit-ast="${a.asset_id}">Edit</button>` : ''}
-                          ${isStaff ? `<button type="button" class="btn btn-ghost btn-sm" data-del-ast="${a.asset_id}">Delete</button>` : ''}
-                        </div>
-                      </td>
-                    </tr>`;
-                  })
-                  .join('')
-              : '<tr><td colspan="7" class="empty-state">No city assets match your filters.</td></tr>'
-          }
-        </tbody>
-      </table>
-    </div>
+    <div id="ast-table-slot"><div class="empty-state">Loading city assets...</div></div>
   `;
 
+  let requestSeq = 0;
+  async function loadRows() {
+    const seq = ++requestSeq;
+    const params = new URLSearchParams();
+    if (f.q) params.set('q', f.q);
+    if (f.status) params.set('status', f.status);
+    if (f.asset_type) params.set('asset_type', f.asset_type);
+
+    const rows = await api(`/api/assets?${params.toString()}`);
+    if (seq !== requestSeq) return;
+    const slot = document.getElementById('ast-table-slot');
+    if (!slot) return;
+
+    slot.innerHTML = `
+      <div tabindex="0" role="region" aria-labelledby="ast-cap" class="table-wrapper">
+        <table>
+          <caption id="ast-cap">Showing ${rows.length} infrastructure assets</caption>
+          <thead>
+            <tr>
+              <th>Asset</th>
+              <th>Type</th>
+              <th>Department</th>
+              <th>Location</th>
+              <th>Status</th>
+              <th>Installed</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              rows.length
+                ? rows
+                    .map((a) => {
+                      const isStaff = canEdit(['admin', 'employee']);
+                      const isTech = state.user.role_name === 'technician';
+                      return `<tr>
+                        <th>${esc(a.name)}</th>
+                        <td data-label="Type">${esc(fmtLabel(a.asset_type))}</td>
+                        <td data-label="Department">${esc(a.department_name)}</td>
+                        <td data-label="Location">${esc(a.district)}, ${esc(a.street)}</td>
+                        <td data-label="Status">${statusPill(a.status)}</td>
+                        <td data-label="Installed" class="mono">${fmtDate(a.installed_on)}</td>
+                        <td data-label="Actions">
+                          <div class="row-actions">
+                            ${isStaff || isTech ? `<button type="button" class="btn btn-outline btn-sm" data-edit-ast="${a.asset_id}">Edit</button>` : ''}
+                            ${isStaff ? `<button type="button" class="btn btn-ghost btn-sm" data-del-ast="${a.asset_id}">Delete</button>` : ''}
+                          </div>
+                        </td>
+                      </tr>`;
+                    })
+                    .join('')
+                : '<tr><td colspan="7" class="empty-state">No city assets match your filters.</td></tr>'
+            }
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    for (const btn of slot.querySelectorAll('[data-edit-ast]')) {
+      const row = rows.find((r) => r.asset_id === Number(btn.dataset.editAst));
+      btn.addEventListener('click', () => openAssetModal(row));
+    }
+    bindDeleteButtons(slot, 'del-ast', rows, {
+      idKey: 'asset_id',
+      url: (r) => `/api/assets/${r.asset_id}`,
+      confirmMessage: (r) => `Delete asset "${r.name}"? Deletion fails if maintenance tasks still reference it.`,
+      successMessage: (r) => `Deleted asset "${r.name}"`,
+      onDone: loadRows,
+    });
+  }
+
+  const refresh = () => loadRows().catch((err) => toast(err.message, 'error'));
   let timer;
   document.getElementById('ast-search').addEventListener('input', (e) => {
     f.q = e.target.value;
     clearTimeout(timer);
-    timer = setTimeout(renderAssets, 220);
+    timer = setTimeout(refresh, 220);
   });
   document.getElementById('ast-type').addEventListener('change', (e) => {
     f.asset_type = e.target.value;
-    renderAssets();
+    refresh();
   });
   document.getElementById('ast-status').addEventListener('change', (e) => {
     f.status = e.target.value;
-    renderAssets();
+    refresh();
   });
 
-  for (const btn of content.querySelectorAll('[data-edit-ast]')) {
-    const row = rows.find((r) => r.asset_id === Number(btn.dataset.editAst));
-    btn.addEventListener('click', () => openAssetModal(row));
-  }
-  for (const btn of content.querySelectorAll('[data-del-ast]')) {
-    const row = rows.find((r) => r.asset_id === Number(btn.dataset.delAst));
-    btn.addEventListener('click', async () => {
-      const ok = await confirmDelete(`Delete asset "${row.name}"? Deletion fails if maintenance tasks still reference it.`);
-      if (!ok) return;
-      try {
-        await api(`/api/assets/${row.asset_id}`, { method: 'DELETE' });
-        await loadLookups();
-        toast(`Deleted asset "${row.name}"`, 'success');
-        await renderAssets();
-      } catch (err) {
-        toast(err.message, 'error');
-      }
-    });
-  }
+  await loadRows();
 }
 
 function openAssetModal(row = null) {
@@ -1230,21 +1257,13 @@ async function renderDepartmentsAndLocations() {
       const row = departments.find((d) => d.department_id === Number(btn.dataset.editDept));
       btn.addEventListener('click', () => openDepartmentModal(row));
     }
-    for (const btn of slot.querySelectorAll('[data-del-dept]')) {
-      const row = departments.find((d) => d.department_id === Number(btn.dataset.delDept));
-      btn.addEventListener('click', async () => {
-        const ok = await confirmDelete(`Delete department "${row.name}"?`);
-        if (!ok) return;
-        try {
-          await api(`/api/departments/${row.department_id}`, { method: 'DELETE' });
-          await loadLookups();
-          toast(`Deleted department "${row.name}"`, 'success');
-          await renderDepartmentsAndLocations();
-        } catch (err) {
-          toast(err.message, 'error');
-        }
-      });
-    }
+    bindDeleteButtons(slot, 'del-dept', departments, {
+      idKey: 'department_id',
+      url: (r) => `/api/departments/${r.department_id}`,
+      confirmMessage: (r) => `Delete department "${r.name}"?`,
+      successMessage: (r) => `Deleted department "${r.name}"`,
+      onDone: renderDepartmentsAndLocations,
+    });
   } else {
     document.getElementById('add-org-btn')?.addEventListener('click', () => openLocationModal());
     slot.innerHTML = `
@@ -1280,21 +1299,13 @@ async function renderDepartmentsAndLocations() {
       const row = locations.find((l) => l.location_id === Number(btn.dataset.editLoc));
       btn.addEventListener('click', () => openLocationModal(row));
     }
-    for (const btn of slot.querySelectorAll('[data-del-loc]')) {
-      const row = locations.find((l) => l.location_id === Number(btn.dataset.delLoc));
-      btn.addEventListener('click', async () => {
-        const ok = await confirmDelete(`Delete location "${row.district} — ${row.street}"?`);
-        if (!ok) return;
-        try {
-          await api(`/api/locations/${row.location_id}`, { method: 'DELETE' });
-          await loadLookups();
-          toast('Location deleted', 'success');
-          await renderDepartmentsAndLocations();
-        } catch (err) {
-          toast(err.message, 'error');
-        }
-      });
-    }
+    bindDeleteButtons(slot, 'del-loc', locations, {
+      idKey: 'location_id',
+      url: (r) => `/api/locations/${r.location_id}`,
+      confirmMessage: (r) => `Delete location "${r.district} — ${r.street}"?`,
+      successMessage: () => 'Location deleted',
+      onDone: renderDepartmentsAndLocations,
+    });
   }
 }
 
@@ -1403,21 +1414,13 @@ async function renderUsersAndRoles() {
       const row = users.find((u) => u.user_id === Number(btn.dataset.editUser));
       btn.addEventListener('click', () => openUserModal(row));
     }
-    for (const btn of slot.querySelectorAll('[data-del-user]')) {
-      const row = users.find((u) => u.user_id === Number(btn.dataset.delUser));
-      btn.addEventListener('click', async () => {
-        const ok = await confirmDelete(`Delete user account "${row.username}"?`);
-        if (!ok) return;
-        try {
-          await api(`/api/users/${row.user_id}`, { method: 'DELETE' });
-          await loadLookups();
-          toast(`Deleted user "${row.username}"`, 'success');
-          await renderUsersAndRoles();
-        } catch (err) {
-          toast(err.message, 'error');
-        }
-      });
-    }
+    bindDeleteButtons(slot, 'del-user', users, {
+      idKey: 'user_id',
+      url: (r) => `/api/users/${r.user_id}`,
+      confirmMessage: (r) => `Delete user account "${r.username}"?`,
+      successMessage: (r) => `Deleted user "${r.username}"`,
+      onDone: renderUsersAndRoles,
+    });
   } else {
     document.getElementById('add-acct-btn')?.addEventListener('click', () => openRoleModal());
     slot.innerHTML = `
@@ -1451,21 +1454,13 @@ async function renderUsersAndRoles() {
       const row = roles.find((r) => r.role_id === Number(btn.dataset.editRole));
       btn.addEventListener('click', () => openRoleModal(row));
     }
-    for (const btn of slot.querySelectorAll('[data-del-role]')) {
-      const row = roles.find((r) => r.role_id === Number(btn.dataset.delRole));
-      btn.addEventListener('click', async () => {
-        const ok = await confirmDelete(`Delete role "${row.role_name}"? Roles with assigned users cannot be deleted.`);
-        if (!ok) return;
-        try {
-          await api(`/api/roles/${row.role_id}`, { method: 'DELETE' });
-          await loadLookups();
-          toast(`Deleted role "${row.role_name}"`, 'success');
-          await renderUsersAndRoles();
-        } catch (err) {
-          toast(err.message, 'error');
-        }
-      });
-    }
+    bindDeleteButtons(slot, 'del-role', roles, {
+      idKey: 'role_id',
+      url: (r) => `/api/roles/${r.role_id}`,
+      confirmMessage: (r) => `Delete role "${r.role_name}"? Roles with assigned users cannot be deleted.`,
+      successMessage: (r) => `Deleted role "${r.role_name}"`,
+      onDone: renderUsersAndRoles,
+    });
   }
 }
 
