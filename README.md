@@ -21,6 +21,10 @@ npm run dev                   # open http://localhost:3000
 - `complaints` — Resident complaints linked to reporter, location, and department
 - `maintenance_tasks` — Field repairs linked to complaints/assets and assigned technicians
 
+## Entity Relationship Diagram (ERD)
+
+![Smart City Management System — Entity Relationship Diagram](ERD/er_diagram.png)
+
 ## Interface Screens (8 Views)
 
 1. **Sign In & Citizen Registration** (`public/index.html`, `src/routes/auth.js`)
