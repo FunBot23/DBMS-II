@@ -1585,7 +1585,8 @@ async function renderAnalytics() {
     }
   } else {
     const data = await api('/api/analytics/routines');
-    const totalBlocks = data.routines.length + data.triggers.length;
+    const nonTriggerRoutines = data.routines.filter((r) => r.returns !== 'trigger');
+    const totalBlocks = nonTriggerRoutines.length + data.triggers.length;
     slot.innerHTML = `
       <div class="panel">
         <div class="panel-head">
