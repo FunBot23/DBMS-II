@@ -1,6 +1,6 @@
 # Romina - assignment 1
 
-These files use the table names in the team's JavaScript project. They have not yet been tested on the shared Supabase database.
+These files use the table names in the team's JavaScript project and have been verified against the shared Supabase database (see `screenshots/` and the project report).
 
 1. `01_queries.sql`: Q1 counts non-closed complaints per district. Q2 calculates average and total repair costs for completed tasks by asset type; tasks without an asset are excluded.
 2. `02_function.sql`: B1 counts non-closed complaints for a selected department. An unknown ID or a department with no open complaints returns zero.

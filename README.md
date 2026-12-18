@@ -1,7 +1,10 @@
 # Smart City Operations Desk (CMPE344 — DBMS II)
 
- Node + Express + HTML/CSS/JS  for the web interface connected to the Supabase PostgreSQL database.
- 
+Node + Express + HTML/CSS/JS web interface connected to the team Supabase PostgreSQL database.
+
+- **Live App:** https://smart-city-interface.onrender.com
+- **Repository:** https://github.com/FunBot23/DBMS-II
+
 ## Quick Start
 
 ```powershell
@@ -25,6 +28,10 @@ npm run dev                   # open http://localhost:3000
 
 ![Smart City Management System — Entity Relationship Diagram](ERD/er_diagram.png)
 
+## Relational Model
+
+![Smart City Management System — Relational Model](ERD/relational_model.jpg)
+
 ## Interface Screens (8 Views)
 
 1. **Sign In & Citizen Registration** (`public/index.html`, `src/routes/auth.js`)
@@ -36,6 +43,18 @@ npm run dev                   # open http://localhost:3000
 7. **Users & Roles** — Dual-tab Insert/Update/Delete (`users`, `roles`, admin-scoped)
 8. **Analytics & PL/SQL Lab** — 7 management SQL queries + live PL/pgSQL routine/trigger inspector
 
+## Repository Structure
+
+- `ERD/` — Entity Relationship Diagram (`er_diagram.png`) and Relational Model (`relational_model.jpg`)
+- `SQL Queries/` — Team SQL scripts grouped by member:
+  - `Christabel's Queries + DDL,DML/` — Schema DDL (`DDL_table_creation.sql`), seed DML (`DML_seed_data.sql`), demo DML (`DML_2.sql`), Q3–Q4, and B2 (`assign_technician`)
+  - `Romina's Queries/` — Q1–Q2, B1 (`open_complaints_for_department`), role demo DML, and Supabase screenshots
+  - `George's Queries/` — Q5–Q7, B3 (`trg_refresh_department_updated_at`), B4 (`trg_auto_close_complaint`), and demo DML
+  - `Armin's Queries/` — Q8, B5 (`trg_validate_task_technician`), B6 (`asset_total_cost`), and demo DML
+- `src/` — Express server, Supabase PostgreSQL pool (`db.js`), auth/session helpers, and API routes (`auth.js`, `crud.js`, `analytics.js`)
+- `public/` — Web interface (`index.html`, `app.js`, `styles.css`)
+- `test/` — Automated Node test suite (`core.test.js`)
+
 ## Cloud Deployment ($0/month)
 
-- **Render:** Connect this GitHub repo using `render.yaml`, then set `DATABASE_URL` (your Supabase connection string).
+- **Render (Live):** https://smart-city-interface.onrender.com — deployed from this repository using `render.yaml` with `DATABASE_URL` pointing to Supabase PostgreSQL and `/api/ping` as the health check.

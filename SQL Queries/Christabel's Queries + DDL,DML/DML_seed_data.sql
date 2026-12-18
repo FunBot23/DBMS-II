@@ -2,7 +2,7 @@
 -- DEMO LOGINS (passwords are hashed with bcrypt in the database; the
 -- plain text below exists only in this script -- never reuse real ones):
 --   admin_sara                  / Admin@2026
---   emp_miles, emp_elif        / Employee@2026
+--   emp_morgan, emp_elif       / Employee@2026
 --   tech_carter, tech_deniz,
 --   tech_bruce, tech_sophie,
 --   tech_miles                  / Tech@2026

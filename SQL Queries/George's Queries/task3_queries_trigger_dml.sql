@@ -18,7 +18,7 @@ WHERE NOT EXISTS (
     SELECT 1
     FROM maintenance_tasks mt
     WHERE mt.asset_id = a.asset_id
-      AND LOWER(mt.status) = 'completed'
+      AND LOWER(mt.status) = 'done'
 )
 ORDER BY a.asset_id;
 
