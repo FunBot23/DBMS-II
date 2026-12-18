@@ -449,7 +449,7 @@ const VIEW_META = {
   },
   analytics: {
     title: 'Analytics & PL/SQL lab',
-    subtitle: 'Execute the 7 management SQL queries and inspect live database routines and triggers.',
+    subtitle: 'Execute the 8 team management SQL queries and inspect live database routines and triggers.',
   },
 };
 
@@ -1539,7 +1539,7 @@ async function renderAnalytics() {
   const content = document.getElementById('view-content');
   content.innerHTML = `
     <div class="sub-tabs" role="tablist" aria-label="Analytics sections">
-      <button type="button" role="tab" class="sub-tab ${activeTab === 'queries' ? 'is-active' : ''}" data-atab="queries">7 SQL queries</button>
+      <button type="button" role="tab" class="sub-tab ${activeTab === 'queries' ? 'is-active' : ''}" data-atab="queries">${state.queries.length} SQL queries</button>
       <button type="button" role="tab" class="sub-tab ${activeTab === 'routines' ? 'is-active' : ''}" data-atab="routines">PL/pgSQL blocks</button>
     </div>
     <div id="analytics-slot"></div>
@@ -1562,7 +1562,10 @@ async function renderAnalytics() {
             .map(
               (q, i) => `<button type="button" class="query-card ${q.id === state.activeQueryId ? 'is-active' : ''}" data-qid="${q.id}">
                 <div class="query-card-title">Q${i + 1}. ${esc(q.title)}</div>
-                <div class="query-card-tag">${esc(q.category)}</div>
+                <div class="query-card-meta">
+                  <span class="query-card-tag">${esc(q.category)}</span>
+                  ${q.author ? `<span class="query-card-author">${esc(q.author)}</span>` : ''}
+                </div>
               </button>`
             )
             .join('')}
@@ -1659,11 +1662,14 @@ async function runSelectedQuery(id) {
   const out = document.getElementById('query-output');
   const res = await api(`/api/analytics/queries/${id}`);
 
-  const numericRows = res.rows.filter((r) => Number.isFinite(Number(r[res.chartValue])));
+  const numericRows =
+    res.chartLabel && res.chartValue
+      ? res.rows.filter((r) => Number.isFinite(Number(r[res.chartValue])))
+      : [];
   const maxVal = Math.max(...numericRows.map((r) => Number(r[res.chartValue])), 1);
 
   const chartHtml =
-    numericRows.length > 0 && res.chartLabel && res.chartValue !== 'complaint_id'
+    numericRows.length > 0
       ? `<div class="bar-chart" aria-label="Visual comparison">
           ${numericRows
             .map((r) => {
@@ -1683,7 +1689,7 @@ async function runSelectedQuery(id) {
     <div class="panel-head">
       <div>
         <h2>${esc(res.title)}</h2>
-        <p class="workspace-subtitle">${esc(res.summary)}</p>
+        <p class="workspace-subtitle">${esc(res.summary)}${res.author ? ` · Author: ${esc(res.author)}` : ''}</p>
       </div>
       <span class="pill pill-neutral mono">${res.row_count} rows, ${res.duration_ms} ms</span>
     </div>

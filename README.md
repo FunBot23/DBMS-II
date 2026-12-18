@@ -41,7 +41,7 @@ npm run dev                   # open http://localhost:3000
 5. **City Assets** — Search/filter + Insert/Update/Delete (`assets`)
 6. **Departments & Locations** — Dual-tab Insert/Update/Delete (`departments`, `locations`)
 7. **Users & Roles** — Dual-tab Insert/Update/Delete (`users`, `roles`, admin-scoped)
-8. **Analytics & PL/SQL Lab** — 7 management SQL queries + live PL/pgSQL routine/trigger inspector
+8. **Analytics & PL/SQL Lab** — 8 team management SQL queries (`Q1–Q8`) + live PL/pgSQL routine/trigger inspector
 
 ## Repository Structure
 

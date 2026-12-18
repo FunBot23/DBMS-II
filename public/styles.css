@@ -914,11 +914,33 @@ tbody tr:hover td {
   font-size: 0.9rem;
 }
 
+.query-card-meta {
+  margin-top: 0.3rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem 0.5rem;
+}
+
 .query-card-tag {
-  margin-top: 0.25rem;
   font-family: var(--font-mono);
   font-size: 0.74rem;
   color: var(--muted);
+}
+
+.query-card-author {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--accent-hover);
+  background: var(--accent-soft);
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.query-card.is-active .query-card-author {
+  background: var(--surface);
 }
 
 .bar-chart {
