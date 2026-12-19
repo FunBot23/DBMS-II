@@ -49,8 +49,9 @@ npm run dev                   # open http://localhost:3000
 - `SQL Queries/` — Team SQL scripts grouped by member:
   - `Christabel's Queries + DDL,DML/` — Schema DDL (`DDL_table_creation.sql`), seed DML (`DML_seed_data.sql`), demo DML (`DML_2.sql`), Q3–Q4, and B2 (`assign_technician`)
   - `Romina's Queries/` — Q1–Q2, B1 (`open_complaints_for_department`), role demo DML, and Supabase screenshots
-  - `George's Queries/` — Q5–Q7, B3 (`trg_refresh_department_updated_at`), B4 (`trg_auto_close_complaint`), and demo DML
+  - `Victor's queries/` — Q5–Q7, B3 (`trg_refresh_department_updated_at`), B4 (`trg_auto_close_complaint`), and demo DML
   - `Armin's Queries/` — Q8, B5 (`trg_validate_task_technician`), B6 (`asset_total_cost`), and demo DML
+- `screenshots/` — Live UI, code, and test screenshots used in the final report
 - `src/` — Express server, Supabase PostgreSQL pool (`db.js`), auth/session helpers, and API routes (`auth.js`, `crud.js`, `analytics.js`)
 - `public/` — Web interface (`index.html`, `app.js`, `styles.css`)
 - `test/` — Automated Node test suite (`core.test.js`)
